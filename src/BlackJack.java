@@ -3,6 +3,9 @@ import java.awt.*;
 import java.awt.event.*;
 
 public class BlackJack {
+    private static final int DECKS_IN_SHOE = 6;
+    private static final int CARDS_PER_DECK = 52;
+
     public static class Card {
         String rank;
         String suit;
@@ -134,9 +137,7 @@ public class BlackJack {
         String[] rank = {"2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king", "ace"};
         String[] suit = {"clubs", "diamonds", "hearts", "spades"};
 
-        int shoeSize = 6;
-
-        for (int d = 0; d < shoeSize; d++) {
+        for (int d = 0; d < DECKS_IN_SHOE; d++) {
             for (int i = 0; i < rank.length; i++) {
                 for (int j = 0; j < suit.length; j++) {
                     Card card = new Card(rank[i], suit[j]);
@@ -220,20 +221,28 @@ public class BlackJack {
 
     public String determineWinner() {
         if (playerBusted()) {
-            return "Dealer Wins! You Busted.";
+            return "Bust";
         } else if (dealerSum > 21) {
-            return "You Win!";
+            return "You Won";
         } else if (playerSum > dealerSum) {
-            return "You Win!";
+            return "You Won";
         } else if (playerSum < dealerSum) {
-            return "Dealer Wins!";
+            return "Dealer Won";
         } else {
-            return "Push!";
+            return "Push";
         }
     }
 
     public boolean isRoundOver() {
         return roundOver;
+    }
+
+    public int getWholeDecksRemaining() {
+        return (deck.size() + CARDS_PER_DECK - 1) / CARDS_PER_DECK;
+    }
+
+    public double getDecksRemaining() {
+        return deck.size() / (double) CARDS_PER_DECK;
     }
 
 
