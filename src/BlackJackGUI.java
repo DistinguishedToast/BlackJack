@@ -24,8 +24,6 @@ public class BlackJackGUI {
 
     private JButton dealButton;
     private JButton clearButton;
-//    private JButton doubleButton;
-//    private JButton insuranceButton;
 
     //gameover popup
     private JPanel gameOverOverlay;
@@ -148,6 +146,7 @@ public class BlackJackGUI {
 
             hitButton.setEnabled(false);
             standButton.setEnabled(false);
+            bettingPanel.setDoubleButtonVisible(false);
 
             game.hitPlayer();
             animatePlayerCard();
@@ -165,12 +164,13 @@ public class BlackJackGUI {
 
             hitButton.setEnabled(false);
             standButton.setEnabled(false);
+            bettingPanel.setDoubleButtonVisible(false);
 
             game.stand();
 
             backgroundPanel.repaint();
 
-            animateDealerCards(0);
+            animateDealerCards(1);
         });
 
         dealButton.addActionListener(e -> {
@@ -203,6 +203,21 @@ public class BlackJackGUI {
 
         bettingPanel = new BettingPanel(game);
         layeredPane.add(bettingPanel, JLayeredPane.PALETTE_LAYER);
+
+        bettingPanel.getDoubleButton().addActionListener(e -> {
+            if (animatingCard || game.isRoundOver()) {
+                return;
+            }
+
+            hitButton.setEnabled(false);
+            standButton.setEnabled(false);
+            bettingPanel.setDoubleButtonVisible(false);
+
+            game.doubleDown();
+
+            backgroundPanel.repaint();
+            animatePlayerCard();
+        });
 
         frame.setContentPane(layeredPane);
         frame.pack();
@@ -306,10 +321,13 @@ public class BlackJackGUI {
             if (game.playerSum == 21) {
                 game.stand();
                 backgroundPanel.setHiddenCardVisible(true);
-                animateDealerCards(0);
+                animateDealerCards(1);
             } else {
                 hitButton.setEnabled(true);
                 standButton.setEnabled(true);
+                if (game.getPlayerMoney() >= game.getCurrentBet()) {
+                    bettingPanel.setDoubleButtonVisible(true);
+                }
             }
         }
     }
@@ -327,7 +345,7 @@ public class BlackJackGUI {
 
             if (game.isRoundOver()) {
                 backgroundPanel.setHiddenCardVisible(true);
-                animateDealerCards(0);
+                animateDealerCards(1);
             } else {
                 hitButton.setEnabled(true);
                 standButton.setEnabled(true);
@@ -436,6 +454,7 @@ public class BlackJackGUI {
     }
 
     private void showBettingPhase() {
+        bettingPanel.setDoubleButtonVisible(false);
         backgroundPanel.setVisibleDealerCards(0);
         backgroundPanel.setVisiblePlayerCards(0);
         backgroundPanel.setHiddenCardVisible(false);

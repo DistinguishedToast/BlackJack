@@ -235,6 +235,23 @@ public class BlackJack {
         roundOver = true;
     }
 
+    public void doubleDown() {
+        if (roundOver) {
+            return;
+        }
+        if (playerHand.size() != 2) {
+            return;
+        } else if (playerMoney < currentBet) {
+            return;
+        }
+
+        playerMoney -= currentBet;
+        currentBet += currentBet;
+
+        hitPlayer();
+        stand();
+    }
+
     public boolean hasBlackjack(ArrayList<Card> hand) {
         //weird edge case for dealer bc of hidden card
         if (hand == dealerHand && hiddenCard != null) {

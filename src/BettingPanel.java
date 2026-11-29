@@ -19,6 +19,8 @@ public class BettingPanel extends JPanel {
     private int chipWidth = chipHeight;
     private int chipGap = 6;
     private int handYOffset = 35;
+    private JButton doubleButton;
+    private boolean doubleButtonVisible = false;
 
     //chips in center
     private ArrayList<Integer> betChips = new ArrayList<>();
@@ -49,6 +51,7 @@ public class BettingPanel extends JPanel {
 
         loadImages();
         createChipButtons();
+        createDoubleButton();
     }
 
     private void loadImages() {
@@ -125,6 +128,30 @@ public class BettingPanel extends JPanel {
         playerPanel.setBounds(50, 675 - panelHeight, chipWidth, panelHeight);
         add(playerPanel);
     }
+    //Create double button
+    private void createDoubleButton() {
+        doubleButton = new JButton();
+        doubleButton.setLayout(new GridLayout(2, 1, 0, 0));
+
+        JLabel doubleLabel = new JLabel("DOUBLLE", SwingConstants.CENTER);
+        JLabel doubleLabel2 = new JLabel("2x", SwingConstants.CENTER);
+
+        doubleLabel.setFont(new Font("Serif", Font.BOLD, 9));
+        doubleLabel2.setFont(new Font("Serif", Font.BOLD, 20));
+
+        doubleLabel.setForeground(new Color(255, 241, 208));
+        doubleLabel2.setForeground(new Color(255, 241, 208));
+
+        doubleButton.add(doubleLabel);
+        doubleButton.add(doubleLabel2);
+
+        doubleButton.setBackground(new Color(100, 0, 20));
+        doubleButton.setFocusPainted(false);
+        doubleButton.setVisible(false);
+
+        add(doubleButton);
+    }
+
 
     @Override
     protected void paintComponent(Graphics g) {
@@ -186,6 +213,17 @@ public class BettingPanel extends JPanel {
             }
 
             g.drawImage(chipImages[chipIndex], chipX, chipY, chipWidth, chipHeight, this);
+            if (i == betChips.size() - 1 && doubleButtonVisible && !animatingBetChips) {
+                g.setColor(new Color(100, 0, 20));
+                g.fillOval(chipX + 3, chipY + 3, chipWidth - 6, chipHeight - 6);
+
+                g.setColor(Color.WHITE);
+                g.setFont(new Font("Arial", Font.BOLD, 10));
+                g.drawString("DOUBLE", chipX + 7, chipY + 22);
+
+                g.setFont(new Font("Arial", Font.BOLD, 22));
+                g.drawString("2x", chipX + 16, chipY + 43);
+            }
         }
 
         if (animatingNewChip) {
@@ -239,5 +277,14 @@ public class BettingPanel extends JPanel {
 
     public boolean isBetChipAnimationFinished() {
         return betChipAnimationFinished;
+    }
+
+    public void setDoubleButtonVisible(boolean visible) {
+        doubleButtonVisible = visible;
+        repaint();
+    }
+
+    public JButton getDoubleButton() {
+        return doubleButton;
     }
 }
