@@ -2,6 +2,13 @@ import java.util.*;
 import java.awt.*;
 import java.awt.event.*;
 
+/**
+ * Create and Shuffles deck
+ * Deals cards to player/dealer
+ * Calculates score for player/dealer
+ * Determines the winner
+ */
+
 public class BlackJack {
     private static final int DECKS_IN_SHOE = 6;
     private static final int CARDS_PER_DECK = 52;
@@ -61,6 +68,10 @@ public class BlackJack {
     int playerSum;
     int playerAceCount;
 
+    //betting
+    private int playerMoney = 5000;
+    private int currentBet = 0;
+    private boolean betInProgress = false;
 
     BlackJack() {
         startGame();
@@ -71,10 +82,26 @@ public class BlackJack {
         buildDeck();
         shuffleDeck();
         setCutCard();
-        startRound();
+
+        dealerHand = new ArrayList<Card>();
+        playerHand = new ArrayList<Card>();
+
+        dealerSum = 0;
+        dealerAceCount = 0;
+        playerSum = 0;
+        playerAceCount = 0;
+
+        roundOver = true;
+        hiddenCardRevealed = false;
+        //everything is set up now to start playing
     }
 
     public void startRound() {
+        //cant run if bet isnt placed
+        if (!betInProgress) {
+            return;
+        }
+
         roundOver = false;
         hiddenCardRevealed = false;
 
@@ -103,12 +130,6 @@ public class BlackJack {
         }
         dealerHand.add(card);
 
-        IO.println("Dealer:");
-        IO.println(hiddenCard);
-        IO.println(dealerHand);
-        IO.println(dealerSum);
-        IO.println(dealerAceCount);
-
         //player time
         playerHand = new ArrayList<Card>();
         playerSum = 0;
@@ -124,12 +145,6 @@ public class BlackJack {
         }
         reduceDealerAce();
         reducePlayerAce();
-
-        IO.println("Player:");
-        IO.println(playerHand);
-        IO.println(playerSum);
-        IO.println(playerAceCount);
-
     }
 
     public void buildDeck() {
@@ -145,10 +160,6 @@ public class BlackJack {
                 }
             }
         }
-
-        IO.println("Built Deck");
-        IO.println(deck);
-
     }
 
     public void setCutCard() {
@@ -158,9 +169,6 @@ public class BlackJack {
 
     public void shuffleDeck() {
         Collections.shuffle(deck, random); //thank you built in java
-
-        IO.println("Shuffled");
-        IO.println(deck);
     }
 
     public int reducePlayerAce() {
@@ -181,6 +189,10 @@ public class BlackJack {
     }
 
     public void hitPlayer() {
+        if (roundOver) {
+            return;
+        }
+
         Card card = deck.remove(deck.size() - 1);
         playerSum += card.getRank();
 
@@ -203,6 +215,10 @@ public class BlackJack {
     }
 
     public void stand() {
+        if (roundOver) {
+            return;
+        }
+
         hiddenCardRevealed = true;
 
         while (dealerSum < 17) { //no hit on soft 17 on purpose
@@ -219,9 +235,47 @@ public class BlackJack {
         roundOver = true;
     }
 
+    public boolean hasBlackjack(ArrayList<Card> hand) {
+        //weird edge case for dealer bc of hidden card
+        if (hand == dealerHand && hiddenCard != null) {
+            if (hiddenCard.isAce() && hand.get(0).getRank() == 10) {
+                return true;
+            }
+            if (hiddenCard.getRank() == 10 && hand.get(0).isAce()) {
+                return true;
+            }
+        }
+
+        if (hand.size() != 2) {
+            return false;
+        }
+
+        boolean hasAce = false;
+        boolean hasTen = false;
+
+        for (int i = 0; i < hand.size(); i++) {
+            if (hand.get(i).isAce()) {
+                hasAce = true;
+            }
+            if (hand.get(i).getRank() == 10) {
+                hasTen = true;
+            }
+        }
+
+
+
+        return hasAce && hasTen;
+    }
+
     public String determineWinner() {
         if (playerBusted()) {
             return "Bust";
+        } else if (hasBlackjack(playerHand) && !hasBlackjack(dealerHand)) {
+            return "You Won! Blackjack";
+        } else if (hasBlackjack(dealerHand) && !hasBlackjack(playerHand)) {
+            return "Dealer Won! Blackjack";
+        } else if (hasBlackjack(playerHand) && hasBlackjack(dealerHand)) {
+            return "Push";
         } else if (dealerSum > 21) {
             return "You Won";
         } else if (playerSum > dealerSum) {
@@ -245,6 +299,54 @@ public class BlackJack {
         return deck.size() / (double) CARDS_PER_DECK;
     }
 
+    //betting
+    public int getPlayerMoney() {
+        return playerMoney;
+    }
+    public int getCurrentBet() {
+        return currentBet;
+    }
+    public boolean canAddToBet(int amount) {
+        return amount > 0 && !betInProgress && currentBet + amount <= playerMoney;
+    }
+    public boolean addToBet(int amount) {
+        if (!canAddToBet(amount)) {
+            return false;
+        }
+        currentBet += amount;
+        return true;
+    }
+    public void clearBet() {
+        if (!betInProgress) {
+            currentBet = 0;
+        }
+    }
+    public boolean confirmBet() {
+        if (betInProgress || currentBet <= 0 || currentBet > playerMoney) {
+            return false;
+        }
+        playerMoney -= currentBet;
+        betInProgress = true;
 
+        return true;
+    }
+    //money
+    public void payout() {
+        if (!betInProgress || !roundOver) {
+            return;
+        }
 
+        String result = determineWinner();
+
+        if (result.equals("You Won! Blackjack")) {
+            playerMoney += (currentBet * 5 + 1) / 2; //3:2 payout and also rounds up if decimal
+        } else if (result.equals("You Won")) {
+            playerMoney += currentBet * 2;
+        } else if (result.equals("Push")) {
+            playerMoney += currentBet;
+        }
+
+        betInProgress = false;
+        currentBet = 0;
+    }
 }
