@@ -132,11 +132,17 @@ public class BettingPanel extends JPanel {
     private void createDoubleButton() {
         doubleButton = new JButton();
         doubleButton.setLayout(new GridLayout(2, 1, 0, 0));
-
+        //make JButton invisible
+        doubleButton.setOpaque(false);
+        doubleButton.setContentAreaFilled(false);
+        doubleButton.setBorderPainted(false);
+        //label
         JLabel doubleLabel = new JLabel("DOUBLLE", SwingConstants.CENTER);
         JLabel doubleLabel2 = new JLabel("2x", SwingConstants.CENTER);
-
-        doubleLabel.setFont(new Font("Serif", Font.BOLD, 9));
+        //ignore mouse events for labels (just in case)e
+        doubleLabel.setFocusable(false);
+        doubleLabel2.setFocusable(false);
+        doubleLabel.setFont(new Font("Serif", Font.BOLD, 8));
         doubleLabel2.setFont(new Font("Serif", Font.BOLD, 20));
 
         doubleLabel.setForeground(new Color(255, 241, 208));
@@ -189,7 +195,7 @@ public class BettingPanel extends JPanel {
                 }
             }
 
-            //move the cip slightly up so they arent stacked directly ontop of one another
+            //move the chip slightly up so they arent stacked directly ontop of one another
             int chipX = getWidth() / 2 - chipWidth / 2 + (i % 4) * 3;
             int chipY = getHeight() / 2 + handYOffset - chipHeight / 2 - (i / 4) * 3; //match card offset
 
@@ -215,7 +221,7 @@ public class BettingPanel extends JPanel {
             g.drawImage(chipImages[chipIndex], chipX, chipY, chipWidth, chipHeight, this);
             if (i == betChips.size() - 1 && doubleButtonVisible && !animatingBetChips) {
                 g.setColor(new Color(100, 0, 20));
-                g.fillOval(chipX + 3, chipY + 3, chipWidth - 6, chipHeight - 6);
+                    g.fillOval(chipX + 3, chipY + 3, chipWidth - 6, chipHeight - 6);
 
                 g.setColor(Color.WHITE);
                 g.setFont(new Font("Arial", Font.BOLD, 10));
@@ -281,6 +287,15 @@ public class BettingPanel extends JPanel {
 
     public void setDoubleButtonVisible(boolean visible) {
         doubleButtonVisible = visible;
+
+        if (visible && !betChips.isEmpty()) {
+            int i = betChips.size() - 1;
+            int chipX = getWidth() / 2 - chipWidth / 2 + (i % 4) * 3;
+            int chipY = getHeight() / 2 + handYOffset - chipHeight / 2 - (i / 4) * 3; //match card offset
+            doubleButton.setBounds(chipX + 3, chipY + 3, chipWidth - 6, chipHeight - 6);
+        }
+
+        doubleButton.setVisible(visible && !betChips.isEmpty());
         repaint();
     }
 
