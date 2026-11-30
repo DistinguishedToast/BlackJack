@@ -140,7 +140,7 @@ public class BettingPanel extends JPanel {
         doubleButton.setContentAreaFilled(false);
         doubleButton.setBorderPainted(false);
         //label
-        JLabel doubleLabel = new JLabel("DOUBLLE", SwingConstants.CENTER);
+        JLabel doubleLabel = new JLabel("DOUBLE", SwingConstants.CENTER);
         JLabel doubleLabel2 = new JLabel("2x", SwingConstants.CENTER);
         //ignore mouse events for labels (just in case)e
         doubleLabel.setFocusable(false);
