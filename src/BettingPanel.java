@@ -21,6 +21,8 @@ public class BettingPanel extends JPanel {
     private int handYOffset = 35;
     private JButton doubleButton;
     private boolean doubleButtonVisible = false;
+    private JButton splitButton;
+    private boolean splitButtonVisible = false;
 
     //chips in center
     private ArrayList<Integer> betChips = new ArrayList<>();
@@ -52,6 +54,7 @@ public class BettingPanel extends JPanel {
         loadImages();
         createChipButtons();
         createDoubleButton();
+        createSplitButton();
     }
 
     private void loadImages() {
@@ -158,12 +161,34 @@ public class BettingPanel extends JPanel {
         add(doubleButton);
     }
 
+    //create split button
+    private void createSplitButton() {
+        splitButton = new JButton("Split");
+
+        Image buttonImage = new ImageIcon(getClass().getResource("/Other-PNG/button.png")).getImage();
+        Image scaledImage = buttonImage.getScaledInstance(65, 65, Image.SCALE_SMOOTH);
+        splitButton.setIcon(new ImageIcon(scaledImage));
+        //draw the text on top of the png
+        splitButton.setHorizontalTextPosition(SwingConstants.CENTER);
+        splitButton.setVerticalTextPosition(SwingConstants.CENTER);
+        splitButton.setFont(new Font("Serif", Font.BOLD, 16));
+        splitButton.setForeground(new Color(255, 241, 208));
+        splitButton.setMargin(new Insets(0, 0, 0, 0));
+
+        splitButton.setOpaque(false);
+        splitButton.setContentAreaFilled(false);
+        splitButton.setBorderPainted(false);
+        splitButton.setFocusPainted(false);
+        splitButton.setVisible(false);
+
+        add(splitButton);
+    }
 
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
         //draw rack
-        g.drawImage(rackImage, getWidth() - 375, 70, 330, 110, this);
+        g.drawImage(rackImage, getWidth() - 375, 68, 330, 110, this);
 
         //draw balance
         g.drawImage(balanceImage, 20, 40, 375, 160, this);
@@ -175,15 +200,15 @@ public class BettingPanel extends JPanel {
         g.drawString(balance, 70, 140);
 
         //just some variables for centering the text
-            //offset String... get # of digits and the offset is based off how many digits there are
-            //note - 45 is accounting for the other part of the string
+        //offset String... get # of digits and the offset is based off how many digits there are
+        //note - 45 is accounting for the other part of the string
         int betXOffset = (String.valueOf(game.getCurrentBet()).length() * 7) - 45;
         int betX = getWidth() / 2 - betXOffset + 80;
         int betY = getHeight() / 2 + handYOffset;
         //draw current bet
         g.setColor(new Color(255, 241, 208));
         g.setFont(new Font ("Serif", Font.BOLD, 24));
-        g.drawString("Current Bet: $" + game.getCurrentBet(), betX, betY);
+        g.drawString("Current Bet: $" + game.getCurrentBet(), betX - 25, betY + 6);
         //draw bet chips
         for (int i = 0; i < betChips.size(); i++) {
             int chipIndex = 0;
@@ -221,7 +246,7 @@ public class BettingPanel extends JPanel {
             g.drawImage(chipImages[chipIndex], chipX, chipY, chipWidth, chipHeight, this);
             if (i == betChips.size() - 1 && doubleButtonVisible && !animatingBetChips) {
                 g.setColor(new Color(100, 0, 20));
-                    g.fillOval(chipX + 3, chipY + 3, chipWidth - 6, chipHeight - 6);
+                g.fillOval(chipX + 3, chipY + 3, chipWidth - 6, chipHeight - 6);
 
                 g.setColor(Color.WHITE);
                 g.setFont(new Font("Arial", Font.BOLD, 10));
@@ -301,5 +326,17 @@ public class BettingPanel extends JPanel {
 
     public JButton getDoubleButton() {
         return doubleButton;
+    }
+    public JButton getSplitButton() {
+        return splitButton;
+    }
+    public void setSplitButtonVisible(boolean visible) {
+        splitButtonVisible = visible;
+        splitButton.setVisible(visible);
+    }
+
+    //not always gonna need split, so it wont be calculated everytime
+    public void setSplitButtonPosition(int x, int y) {
+        splitButton.setBounds(x, y, 65, 65);
     }
 }

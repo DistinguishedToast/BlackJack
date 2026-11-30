@@ -1,3 +1,4 @@
+
 import java.awt.*;
 import javax.swing.*;
 
@@ -23,9 +24,20 @@ public class BlackJackTable extends JPanel {
     private int handOffset = 15;
     private int handYOffset = 35;
     private int shoeCardOffset = 4;
+    private int pairGap = 60; //how far each card of a pair moves outward
+    private int splitHandIndex = -1; //hand being offered a split, -1 = none
+    private int currentGap = 0; //where the slide is right now
+    private int targetGap = 0; //where the slide is heading
+    private Timer gapTimer;
+
+    //hidden card flip
+    private boolean flipping = false;
+    private int flipFrame = 0;
+    private final int slideFrames = 8; //sliding out, and again sliding back
+    private final int turnFrames = 22; //turning over
 
     private int visibleDealerCards = 0;
-    private int visiblePlayerCards = 0;
+    private int[] visiblePlayerCards = new int[4];
     private boolean hiddenCardVisible = false;
 
     //starting animation variables
@@ -65,20 +77,37 @@ public class BlackJackTable extends JPanel {
 
             //dealer score
             if (visibleDealerCards > 0) {
-                g.drawString("Dealer " + getVisibleDealerSum(), dealerStartX, getDealerY() - 10);
+                g.drawString("Dealer " + getVisibleDealerSum(), dealerStartX + + 15, getDealerY() - 10);
             }
 
             //draw hidden card
             if (hiddenCardVisible) {
                 Image hiddenCardImage;
 
-                if (game.hiddenCardRevealed) {
+                int hiddenX = dealerStartX;
+                int hiddenWidth = cardWidth;
+
+                if (flipping) {
+                    //0 = tucked in place, 1 = fully slid out to the left
+                    int framesLeft = slideFrames * 2 + turnFrames - flipFrame;
+                    double slide = Math.min(1.0, Math.min(flipFrame, framesLeft) / (double) slideFrames);
+
+                    //0 = not turned yet, 1 = fully turned over
+                    double turn = Math.max(0, Math.min(1.0, (flipFrame - slideFrames) / (double) turnFrames));
+
+                    //full width, down to nothing, back to full width
+                    hiddenWidth = (int) (cardWidth * Math.abs(1 - 2 * turn));
+                    //keep the card centered while it gets narrower
+                    hiddenX += (cardWidth - hiddenWidth) / 2 - (int) (slide * (cardWidth - cardSpacing + 5));
+                }
+
+                if (isHiddenFaceShowing()) {
                     hiddenCardImage = new ImageIcon(getClass().getResource(game.hiddenCard.getImagePath())).getImage();
                 } else {
                     hiddenCardImage = new ImageIcon(getClass().getResource("/cards/Cardback.png")).getImage();
                 }
 
-                g.drawImage(hiddenCardImage, dealerStartX, getDealerY(), cardWidth, cardHeight, this);
+                g.drawImage(hiddenCardImage, hiddenX, getDealerY(), hiddenWidth, cardHeight, this);
             };
 
             //draw dealer hand
@@ -88,32 +117,43 @@ public class BlackJackTable extends JPanel {
                 g.drawImage(cardImage, dealerStartX + ((i + 1) * cardSpacing), getDealerY(), cardWidth, cardHeight, this);
             }
 
-            //player pos, same deal as dealer pos
-            int playerStartX = getPlayerStartX(game.playerHand.size());
+            //draw player hands
+            for (int handIndex = 0; handIndex < game.playerHands.size(); handIndex++) {
+                int visibleCards = visiblePlayerCards[handIndex];
 
-            //draw player hand
-            for (int i = 0; i < visiblePlayerCards; i++) {
-                BlackJack.Card card = game.playerHand.get(i);
+                if (visibleCards == 0) {
+                    continue;
+                }
 
-                Image cardImage = new ImageIcon(getClass().getResource(card.getImagePath())).getImage();
+                int playerStartX = getPlayerStartX(handIndex, visibleCards);
 
-                g.drawImage(cardImage, playerStartX + (i * cardSpacing), getPlayerY(), cardWidth, cardHeight, this);
+                for (int i = 0; i < visibleCards; i++) {
+                    BlackJack.Card card = game.playerHands.get(handIndex).get(i);
+
+                    Image cardImage = new ImageIcon(getClass().getResource(card.getImagePath())).getImage();
+
+                    int cardX = playerStartX + (i * cardSpacing);
+
+                    //spread the pair apart to make room for the split button
+                    if (handIndex == splitHandIndex && visibleCards == 2) {
+                        cardX += (i == 0) ? -currentGap : currentGap;
+                    }
+
+                    g.drawImage(cardImage, cardX, getPlayerY(), cardWidth, cardHeight, this);
+                }
+
+                g.drawString("Player " + getVisiblePlayerSum(handIndex),
+                        playerStartX + 15, getPlayerY() - 10);
             }
 
             //draw animated card
             if (animatingCard) {
                 double progress = animationFrame / (double) animationFrames;
-                double easedProgress = 1 - Math.pow(1 - progress, 3);
 
-                int currentX = animationStartX + (int) ((animationEndX - animationStartX) * easedProgress);
-                int currentY = animationStartY + (int) ((animationEndY - animationStartY) * easedProgress);
+                int currentX = animationStartX + (int) ((animationEndX - animationStartX) * progress);
+                int currentY = animationStartY + (int) ((animationEndY - animationStartY) * progress);
 
                 g.drawImage(animatedCardImage, currentX, currentY, cardWidth, cardHeight, this);
-            }
-
-            //player score
-            if (visiblePlayerCards > 0) {
-                g.drawString("Player " + getVisiblePlayerSum(), playerStartX, getPlayerY() - 10);
             }
 
             // Draw card shoe
@@ -151,6 +191,16 @@ public class BlackJackTable extends JPanel {
 
         return (getWidth() - playerHandWidth) / 2 + playerOffset;
     }
+    public int getPlayerStartX(int handIndex, int handCardCount) {
+        if (game.playerHands.size() == 1) {
+            return getPlayerStartX(handCardCount);
+        }
+
+        int playerHandWidth = cardWidth + (handCardCount - 1) * cardSpacing;
+        int handCenterX = getWidth() * (handIndex + 1) / (game.playerHands.size() + 1);
+
+        return handCenterX - playerHandWidth / 2;
+    }
 
     public int getDealerStartX() {
         int dealerhandCardCount = game.dealerHand.size() + 1;
@@ -168,7 +218,7 @@ public class BlackJackTable extends JPanel {
         return getWidth() - cardWidth - 75;
     }
     public int getShoeY() {
-        return (getHeight() - cardHeight) / 2;
+        return (getHeight() - cardHeight) / 2 + 20;
     }
     public int getDealerY() {
         return getHeight() / 2 - cardSpaceFromCenter + handYOffset;
@@ -180,12 +230,12 @@ public class BlackJackTable extends JPanel {
         return cardSpacing;
     }
 
-    private int getVisiblePlayerSum() {
+    private int getVisiblePlayerSum(int handIndex) {
         int sum = 0;
         int aceCount = 0;
 
-        for (int i = 0; i < visiblePlayerCards; i++) {
-            BlackJack.Card card = game.playerHand.get(i);
+        for (int i = 0; i < visiblePlayerCards[handIndex]; i++) {
+            BlackJack.Card card = game.playerHands.get(handIndex).get(i);
             sum += card.getRank();
 
             if (card.isAce()) {
@@ -205,7 +255,7 @@ public class BlackJackTable extends JPanel {
         int sum = 0;
         int aceCount = 0;
 
-        if (hiddenCardVisible && game.hiddenCardRevealed) {
+        if (hiddenCardVisible && isHiddenFaceShowing()) {
             sum += game.hiddenCard.getRank();
 
             if (game.hiddenCard.isAce()) {
@@ -229,6 +279,29 @@ public class BlackJackTable extends JPanel {
         return sum;
     }
 
+    //the face shows once the card is revealed and past the halfway point of its turn
+    private boolean isHiddenFaceShowing() {
+        return game.hiddenCardRevealed && (!flipping || flipFrame >= slideFrames + turnFrames / 2);
+    }
+
+    //flips the dealer's hidden card, then runs onComplete
+    public void flipHiddenCard(Runnable onComplete) {
+        flipping = true;
+        flipFrame = 0;
+
+        Timer flipTimer = new Timer(18, e -> {
+            flipFrame++;
+
+            if (flipFrame >= slideFrames * 2 + turnFrames) {
+                ((Timer) e.getSource()).stop();
+                flipping = false;
+                onComplete.run();
+            }
+            repaint();
+        });
+        flipTimer.start();
+    }
+
     //method for animation
     public void setAnimation(Image cardImage, boolean animating, int frame, int startX, int startY, int endX, int endY) {
         animatedCardImage = cardImage;
@@ -243,12 +316,52 @@ public class BlackJackTable extends JPanel {
 
     //setters
     public void setVisiblePlayerCards(int count) {
-        visiblePlayerCards = count;
+        for (int i = 0; i < game.playerHands.size(); i++) {
+            visiblePlayerCards[i] = count;
+        }
+    }
+    public void setVisiblePlayerCards(int handIndex, int count) {
+        visiblePlayerCards[handIndex] = count;
     }
     public void setVisibleDealerCards(int count) {
         visibleDealerCards = count;
     }
     public void setHiddenCardVisible(boolean visible) {
         hiddenCardVisible = visible;
+    }
+
+    //slides the pair apart, or back together when handIndex is -1
+    public void setSplitHand(int handIndex) {
+        if (handIndex >= 0) {
+            if (handIndex != splitHandIndex) {
+                currentGap = 0;
+            }
+            splitHandIndex = handIndex;
+            targetGap = pairGap;
+        } else {
+            targetGap = 0;
+        }
+
+        if (gapTimer == null) {
+            gapTimer = new Timer(18, e -> {
+                //move 5 pixels per tick toward the target
+                if (currentGap < targetGap) {
+                    currentGap = Math.min(currentGap + 5, targetGap);
+                } else {
+                    currentGap = Math.max(currentGap - 5, targetGap);
+                }
+
+                if (currentGap == targetGap) {
+                    gapTimer.stop();
+                }
+                repaint();
+            });
+        }
+        gapTimer.start();
+    }
+
+    //calculates horizontal center between 2 cards
+    public int getSplitButtonX(int handIndex) {
+        return getPlayerStartX(handIndex, 2) + (cardWidth + cardSpacing) / 2 - 32;
     }
 }

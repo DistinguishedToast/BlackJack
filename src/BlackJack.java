@@ -51,9 +51,10 @@ public class BlackJack {
     }
 
     ArrayList<Card> deck;
-    Random random = new Random();
     //random object kinda like a world seed
     //don't know if ill use that knowledge, but we'll see
+    Random random = new Random();
+    //when does the deck reshuffle
     int cutCardPosition;
     //dealer
     Card hiddenCard;
@@ -63,15 +64,16 @@ public class BlackJack {
     int dealerSum;
     int dealerAceCount; //useful for blackjack and ace logic
 
-    //player
-    ArrayList<Card> playerHand;
-    int playerSum;
-    int playerAceCount;
+    //player + contingency for multiple hands cause by split
+    ArrayList<ArrayList<Card>> playerHands;
+    ArrayList<Integer> playerSums;
+    ArrayList<Integer> playerAceCounts;
 
     //betting
     private int playerMoney = 5000;
     private int currentBet = 0;
     private boolean betInProgress = false;
+    private ArrayList<Integer> playerBets;
 
     BlackJack() {
         startGame();
@@ -83,13 +85,20 @@ public class BlackJack {
         shuffleDeck();
         setCutCard();
 
-        dealerHand = new ArrayList<Card>();
-        playerHand = new ArrayList<Card>();
+        dealerHand = new ArrayList<>();
+        playerHands = new ArrayList<>();
+        playerSums = new ArrayList<>();
+        playerAceCounts = new ArrayList<>();
 
         dealerSum = 0;
         dealerAceCount = 0;
-        playerSum = 0;
-        playerAceCount = 0;
+
+        playerHands.add(new ArrayList<>());
+        playerSums.add(0);
+        playerAceCounts.add(0);
+
+        playerBets = new ArrayList<>();
+        playerBets.add(currentBet);
 
         roundOver = true;
         hiddenCardRevealed = false;
@@ -113,7 +122,7 @@ public class BlackJack {
         }
 
         //dealer
-        dealerHand = new ArrayList<Card>();
+        dealerHand = new ArrayList<>();
         dealerSum = 0;
         dealerAceCount = 0;
 
@@ -131,24 +140,33 @@ public class BlackJack {
         dealerHand.add(card);
 
         //player time
-        playerHand = new ArrayList<Card>();
-        playerSum = 0;
-        playerAceCount = 0;
+        playerBets = new ArrayList<>();
+        playerBets.add(currentBet);
+        playerHands = new ArrayList<>();
+        playerSums = new ArrayList<>();
+        playerAceCounts = new ArrayList<>();
 
+        playerHands.add(new ArrayList<>());
+        //make list that contains 0
+        playerSums.add(0);
+        playerAceCounts.add(0);
+
+        //draw 2 cards
         for (int i = 0; i < 2; i++) {
             card = deck.remove(deck.size() - 1);
-            playerSum += card.getRank();
+            playerSums.set(0, playerSums.get(0) + card.getRank());
+
             if (card.isAce()) {
-                playerAceCount++;
+                playerAceCounts.set(0, playerAceCounts.get(0) + 1);
             }
-            playerHand.add(card);
+            playerHands.get(0).add(card);
         }
         reduceDealerAce();
-        reducePlayerAce();
+        reducePlayerAce(0);
     }
 
     public void buildDeck() {
-        deck = new ArrayList<Card>();
+        deck = new ArrayList<>();
         String[] rank = {"2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king", "ace"};
         String[] suit = {"clubs", "diamonds", "hearts", "spades"};
 
@@ -171,13 +189,15 @@ public class BlackJack {
         Collections.shuffle(deck, random); //thank you built in java
     }
 
-    public int reducePlayerAce() {
-        while (playerSum > 21 && playerAceCount > 0) {
-            playerSum -= 10;
-            playerAceCount--;
+    public int reducePlayerAce(int handIndex) {
+        //using handIndex bc you dont know which cand you are calling this for
+        //if hand over 21 and has an ace, reduce sum by 10, acecount decrement
+        while (playerSums.get(handIndex) > 21 && playerAceCounts.get(handIndex) > 0) {
+            playerSums.set(handIndex, playerSums.get(handIndex) - 10);
+            playerAceCounts.set(handIndex, playerAceCounts.get(handIndex) - 1);
         }
 
-        return playerSum;
+        return playerSums.get(handIndex);
     }
 
     public int reduceDealerAce() {
@@ -188,30 +208,23 @@ public class BlackJack {
         return dealerSum;
     }
 
-    public void hitPlayer() {
+    public void hitPlayer(int handIndex) {
         if (roundOver) {
             return;
         }
 
         Card card = deck.remove(deck.size() - 1);
-        playerSum += card.getRank();
+        playerSums.set(handIndex, playerSums.get(handIndex) + card.getRank());
 
         if (card.isAce()) {
-            playerAceCount++;
+            playerAceCounts.set(handIndex, playerAceCounts.get(handIndex) + 1);
         }
-        playerHand.add(card);
-        reducePlayerAce();
-
-        if (playerBusted()) {
-            hiddenCardRevealed = true;
-            roundOver = true;
-        } else if (playerSum == 21) {
-            stand();
-        }
+        playerHands.get(handIndex).add(card);
+        reducePlayerAce(handIndex);
     }
 
-    public boolean playerBusted() {
-        return playerSum > 21;
+    public boolean playerBusted(int handIndex) {
+        return playerSums.get(handIndex) > 21;
     }
 
     public void stand() {
@@ -235,35 +248,102 @@ public class BlackJack {
         roundOver = true;
     }
 
-    public void doubleDown() {
+    public void doubleDown(int handIndex) {
         if (roundOver) {
             return;
         }
-        if (playerHand.size() != 2) {
+        if (playerHands.get(handIndex).size() != 2) {
             return;
         } else if (playerMoney < currentBet) {
             return;
         }
 
+        //money decreases cause it was put into bet, and bet doubles
         playerMoney -= currentBet;
-        currentBet += currentBet;
+        playerBets.set(handIndex, playerBets.get(handIndex) + currentBet);
 
-        hitPlayer();
-        stand();
+        hitPlayer(handIndex);
+    }
+
+    public void split(int handIndex) {
+        //need 2 cards, need to be the same rank, 4 hand limit, you gotta have enough money to split
+        if (playerHands.get(handIndex).size() != 2) {
+            return;
+        } else if (!sameRank(playerHands.get(handIndex))) {
+            return;
+        } else if (playerHands.size() >= 4) {
+            return;
+        } else if (playerMoney < currentBet) {
+            return;
+        }
+        playerMoney -= currentBet;
+        playerBets.add(currentBet);
+
+        //make second hand
+        ArrayList<Card> newHand = new ArrayList<>();
+
+        //move secondcard into new hand
+        Card secondCard = playerHands.get(handIndex).get(1);
+        playerHands.get(handIndex).remove(1);
+        newHand.add(secondCard);
+
+        //add new hand to player hands
+        playerHands.add(newHand);
+        //need newIndex cause the last one is linked to hand that was just split with
+        int newHandIndex = playerHands.size() - 1;
+
+        //update og hand score + ace count
+        Card firstCard = playerHands.get(handIndex).get(0);
+
+        playerSums.set(handIndex, firstCard.getRank());
+        playerAceCounts.set(handIndex, 0);
+
+        if (firstCard.isAce()) {
+            playerAceCounts.set(handIndex, 1);
+        }
+
+        //update new hand score + ace count
+        playerSums.add(secondCard.getRank());
+        playerAceCounts.add(0);
+
+        if (secondCard.isAce()) {
+            playerAceCounts.set(newHandIndex, 1);
+        }
+
+        //deal a new card to og hand
+        Card card = deck.remove(deck.size() - 1);
+        playerHands.get(handIndex).add(card);
+        playerSums.set(handIndex, playerSums.get(handIndex) + card.getRank());
+
+        if (card.isAce()) {
+            playerAceCounts.set(handIndex, playerAceCounts.get(handIndex) + 1);
+        }
+        reducePlayerAce(handIndex);
+
+        //deal a new card to second hand
+        card = deck.remove(deck.size() - 1); //dont draw the same card
+        playerHands.get(newHandIndex).add(card);
+        playerSums.set(newHandIndex, playerSums.get(newHandIndex) + card.getRank());
+
+        if (card.isAce()) {
+            playerAceCounts.set(newHandIndex, playerAceCounts.get(newHandIndex) + 1);
+        }
+        reducePlayerAce(newHandIndex);
     }
 
     public boolean hasBlackjack(ArrayList<Card> hand) {
         //weird edge case for dealer bc of hidden card
-        if (hand == dealerHand && hiddenCard != null) {
-            if (hiddenCard.isAce() && hand.get(0).getRank() == 10) {
-                return true;
-            }
-            if (hiddenCard.getRank() == 10 && hand.get(0).isAce()) {
-                return true;
-            }
+        //blackjack only if it's the hidden card + one face up card
+        if (hand == dealerHand) {
+            return hand.size() == 1 && hiddenCard.getRank() + hand.get(0).getRank() == 21;
         }
 
         if (hand.size() != 2) {
+            return false;
+        }
+
+        //after a split, an ace + ten is just a normal 21
+        if (hand != dealerHand && playerHands.size() > 1) {
             return false;
         }
 
@@ -279,29 +359,50 @@ public class BlackJack {
             }
         }
 
-
-
         return hasAce && hasTen;
     }
 
-    public String determineWinner() {
-        if (playerBusted()) {
+    public String determineWinner(int handIndex) {
+        if (playerBusted(handIndex)) {
             return "Bust";
-        } else if (hasBlackjack(playerHand) && !hasBlackjack(dealerHand)) {
+        } else if (hasBlackjack(playerHands.get(handIndex)) && !hasBlackjack(dealerHand)) {
             return "You Won! Blackjack";
-        } else if (hasBlackjack(dealerHand) && !hasBlackjack(playerHand)) {
+        } else if (hasBlackjack(dealerHand) && !hasBlackjack(playerHands.get(handIndex))) {
             return "Dealer Won! Blackjack";
-        } else if (hasBlackjack(playerHand) && hasBlackjack(dealerHand)) {
+        } else if (hasBlackjack(playerHands.get(handIndex)) && hasBlackjack(dealerHand)) {
             return "Push";
         } else if (dealerSum > 21) {
             return "You Won";
-        } else if (playerSum > dealerSum) {
+        } else if (playerSums.get(handIndex) > dealerSum) {
             return "You Won";
-        } else if (playerSum < dealerSum) {
+        } else if (playerSums.get(handIndex) < dealerSum) {
             return "Dealer Won";
         } else {
             return "Push";
         }
+    }
+    public String determineWinners() {
+        if (playerHands.size() == 1) {
+            return determineWinner(0);
+        }
+
+        int wins = 0;
+        int losses = 0;
+        int pushes = 0;
+
+        for (int i = 0; i < playerHands.size(); i++) {
+            String result = determineWinner(i);
+
+            if (result.startsWith("You Won")) {
+                wins++;
+            } else if (result.startsWith("Dealer Won") || result.equals("Bust")) {
+                losses++;
+            } else if (result.equals("Push")) {
+                pushes++;
+            }
+        }
+
+        return "Wins: " + wins + " | Losses: " + losses + " | Pushes: " + pushes;
     }
 
     public boolean isRoundOver() {
@@ -319,6 +420,14 @@ public class BlackJack {
     //betting
     public int getPlayerMoney() {
         return playerMoney;
+    }
+    //everything bet this round, including splits and doubles
+    public int getTotalBet() {
+        int total = 0;
+        for (int bet : playerBets) {
+            total += bet;
+        }
+        return total;
     }
     public int getCurrentBet() {
         return currentBet;
@@ -348,22 +457,33 @@ public class BlackJack {
         return true;
     }
     //money
-    public void payout() {
+    public void payout(int handIndex) {
         if (!betInProgress || !roundOver) {
             return;
         }
 
-        String result = determineWinner();
+        for (handIndex = 0; handIndex < playerHands.size(); handIndex++) {
+            String result = determineWinner(handIndex);
+            int handBet = playerBets.get(handIndex);
 
-        if (result.equals("You Won! Blackjack")) {
-            playerMoney += (currentBet * 5 + 1) / 2; //3:2 payout and also rounds up if decimal
-        } else if (result.equals("You Won")) {
-            playerMoney += currentBet * 2;
-        } else if (result.equals("Push")) {
-            playerMoney += currentBet;
+            if (result.equals("You Won! Blackjack")) {
+                playerMoney += (handBet * 5 + 1) / 2;
+            } else if (result.equals("You Won")) {
+                playerMoney += handBet * 2;
+            } else if (result.equals("Push")) {
+                playerMoney += handBet;
+            }
         }
 
         betInProgress = false;
         currentBet = 0;
+    }
+
+    public boolean sameRank(ArrayList<Card> hand) {
+        if (hand.size() != 2) {
+            return false;
+        }
+
+        return hand.get(0).rank.equals(hand.get(1).rank);
     }
 }

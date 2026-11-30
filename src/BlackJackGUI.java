@@ -1,5 +1,6 @@
 import java.awt.*;
 import javax.swing.*;
+import java.util.ArrayList;
 
 /**
  * Creates buttons
@@ -37,18 +38,22 @@ public class BlackJackGUI {
     private int animationFrame = 0;
     private int animationFrames = 24;
     private Image animatedCardImage;
+    private boolean doubledDown = false;
 
     private int animationStartX;
     private int animationStartY;
     private int animationEndX;
     private int animationEndY;
 
+    private int activeHandIndex = 0;
 
     private int initialDealStep = 0;
 
+    //reach this balance to win the game
+    private static final int WINNING_BALANCE = 100000;
+
     public BlackJackGUI() {
         game = new BlackJack();
-
         createGUI();
     }
 
@@ -147,13 +152,11 @@ public class BlackJackGUI {
             hitButton.setEnabled(false);
             standButton.setEnabled(false);
             bettingPanel.setDoubleButtonVisible(false);
+            hideSplitOption();
 
-            game.hitPlayer();
+            game.hitPlayer(activeHandIndex);
             animatePlayerCard();
 
-            //grayout other game buttons too once hit
-
-            //reflects changes
             backgroundPanel.repaint();
         });
 
@@ -162,20 +165,20 @@ public class BlackJackGUI {
                 return;
             }
 
+
             hitButton.setEnabled(false);
             standButton.setEnabled(false);
             bettingPanel.setDoubleButtonVisible(false);
+            hideSplitOption();
 
-            game.stand();
-
-            backgroundPanel.repaint();
-
-            animateDealerCards(1);
+            nextHand();
         });
 
         dealButton.addActionListener(e -> {
             if (game.confirmBet()) {
                 showPlayingPhase();
+                activeHandIndex = 0;
+                doubledDown = false;
                 game.startRound();
                 startInitialDealAnimation();
                 backgroundPanel.repaint();
@@ -213,11 +216,56 @@ public class BlackJackGUI {
             standButton.setEnabled(false);
             bettingPanel.setDoubleButtonVisible(false);
 
-            game.doubleDown();
+            hideSplitOption();
+            doubledDown = true;
+            game.doubleDown(activeHandIndex);
 
             backgroundPanel.repaint();
             animatePlayerCard();
         });
+        bettingPanel.getSplitButton().addActionListener(e -> {
+            if (animatingCard || game.isRoundOver() || !canSplit()) {
+                return;
+            }
+
+            hideSplitOption();
+            bettingPanel.setDoubleButtonVisible(false);
+
+            game.split(activeHandIndex);
+            int newHandIndex = game.playerHands.size() - 1;
+
+            hitButton.setEnabled(false);
+            standButton.setEnabled(false);
+
+            //show only one card in each hand until the new ones slide in
+            backgroundPanel.setVisiblePlayerCards(activeHandIndex, 1);
+            backgroundPanel.setVisiblePlayerCards(newHandIndex, 1);
+
+            animateSplitCard(activeHandIndex, () ->
+                    animateSplitCard(newHandIndex, () -> {
+                        //move on right away if this hand already has 21
+                        if (game.playerSums.get(activeHandIndex) == 21) {
+                            nextHand();
+                            return;
+                        }
+
+                        hitButton.setEnabled(true);
+                        standButton.setEnabled(true);
+
+                        if (game.getPlayerMoney() >= game.getCurrentBet()) {
+                            bettingPanel.setDoubleButtonVisible(true);
+                        }
+                        if (canSplit()) {
+                            showSplitOption();
+                        }
+                    }));
+        });
+
+        //card counting buttons, under the shoe
+        CardCounter cardCounter = new CardCounter(game);
+        //same left edge and width as the shoe, including its stacked layers
+        cardCounter.setBounds(859, 525, 114, 104);
+        bettingPanel.add(cardCounter);
 
         frame.setContentPane(layeredPane);
         frame.pack();
@@ -287,7 +335,7 @@ public class BlackJackGUI {
             });
 
         } else if (initialDealStep == 1) {
-            BlackJack.Card card = game.playerHand.get(0);
+            BlackJack.Card card = game.playerHands.get(0).get(0);
             Image cardImage = new ImageIcon(getClass().getResource(card.getImagePath())).getImage();
 
             animateCard(cardImage, backgroundPanel.getPlayerStartX(2), backgroundPanel.getPlayerY(), () -> {
@@ -307,7 +355,7 @@ public class BlackJackGUI {
             });
 
         } else if (initialDealStep == 3) {
-            BlackJack.Card card = game.playerHand.get(1);
+            BlackJack.Card card = game.playerHands.get(0).get(1);
             Image cardImage = new ImageIcon(getClass().getResource(card.getImagePath())).getImage();
 
             animateCard(cardImage, backgroundPanel.getPlayerStartX(2) + backgroundPanel.getCardSpacing(), backgroundPanel.getPlayerY(), () -> {
@@ -318,38 +366,64 @@ public class BlackJackGUI {
 
         } else {
             // Initial deal is finished
-            if (game.playerSum == 21) {
+            if (game.playerSums.get(0) == 21) {
                 game.stand();
                 backgroundPanel.setHiddenCardVisible(true);
-                animateDealerCards(1);
+                backgroundPanel.flipHiddenCard(() -> animateDealerCards(1));
             } else {
                 hitButton.setEnabled(true);
                 standButton.setEnabled(true);
+
                 if (game.getPlayerMoney() >= game.getCurrentBet()) {
                     bettingPanel.setDoubleButtonVisible(true);
+                }
+
+                if (canSplit()) {
+                    showSplitOption();
                 }
             }
         }
     }
 
     private void animatePlayerCard() {
-        int cardIndex = game.playerHand.size() - 1;
-        BlackJack.Card card = game.playerHand.get(cardIndex);
+        int cardIndex = getActiveHand().size() - 1;
+        BlackJack.Card card = getActiveHand().get(cardIndex);
 
         Image cardImage = new ImageIcon(getClass().getResource(card.getImagePath())).getImage();
 
-        int endX = backgroundPanel.getPlayerStartX(game.playerHand.size()) + (cardIndex * backgroundPanel.getCardSpacing());
+        int endX = backgroundPanel.getPlayerStartX(activeHandIndex, getActiveHand().size()) + (cardIndex * backgroundPanel.getCardSpacing());
 
         animateCard(cardImage, endX, backgroundPanel.getPlayerY(), () -> {
-            backgroundPanel.setVisiblePlayerCards(game.playerHand.size());
+            backgroundPanel.setVisiblePlayerCards(activeHandIndex, getActiveHand().size());
 
             if (game.isRoundOver()) {
-                backgroundPanel.setHiddenCardVisible(true);
-                animateDealerCards(1);
+                if (game.hiddenCardRevealed) {
+                    animateDealerCards(1);
+                } else {
+                    showGameOver();
+                }
+            } else if (doubledDown) {
+                doubledDown = false;
+                nextHand();
+            } else if (game.playerBusted(activeHandIndex) || game.playerSums.get(activeHandIndex) == 21) {
+                nextHand();
             } else {
                 hitButton.setEnabled(true);
                 standButton.setEnabled(true);
             }
+        });
+    }
+
+    //slides the second card into a hand after a split
+    private void animateSplitCard(int handIndex, Runnable onComplete) {
+        BlackJack.Card card = game.playerHands.get(handIndex).get(1);
+        Image cardImage = new ImageIcon(getClass().getResource(card.getImagePath())).getImage();
+
+        int endX = backgroundPanel.getPlayerStartX(handIndex, 2) + backgroundPanel.getCardSpacing();
+
+        animateCard(cardImage, endX, backgroundPanel.getPlayerY(), () -> {
+            backgroundPanel.setVisiblePlayerCards(handIndex, 2);
+            onComplete.run();
         });
     }
 
@@ -406,16 +480,20 @@ public class BlackJackGUI {
         gameOverOverlay.setVisible(false);
     }
     private void showGameOver() {
-        String result = game.determineWinner();
-        game.payout();
+        String result = game.determineWinners();
+        //compare what comes back with what was bet
+        int moneyBefore = game.getPlayerMoney();
+        game.payout(0);
+        int moneyBack = game.getPlayerMoney() - moneyBefore;
+        int totalBet = game.getTotalBet();
 
         gameOverLabel.setText(result);
 
         Color outlineColor = Color.YELLOW;
 
-        if (result.startsWith("You Win")) {
+        if (moneyBack > totalBet) {
             outlineColor = new Color(50, 220, 100);
-        } else if (result.startsWith("Dealer Wins")) {
+        } else if (moneyBack < totalBet) {
             outlineColor = new Color(230, 65, 65);
         }
 
@@ -434,7 +512,7 @@ public class BlackJackGUI {
         gameOverTimer = new Timer(4000, e -> {
             gameOverOverlay.setVisible(false);
 
-            boolean returnToPlayer = result.startsWith("You Won") || result.equals("Push");
+            boolean returnToPlayer = moneyBack >= totalBet;
 
             bettingPanel.animateBetChips(returnToPlayer);
 
@@ -454,6 +532,8 @@ public class BlackJackGUI {
     }
 
     private void showBettingPhase() {
+
+        hideSplitOption();
         bettingPanel.setDoubleButtonVisible(false);
         backgroundPanel.setVisibleDealerCards(0);
         backgroundPanel.setVisiblePlayerCards(0);
@@ -465,6 +545,51 @@ public class BlackJackGUI {
 
         hitButton.setVisible(false);
         standButton.setVisible(false);
+
+        if (game.getPlayerMoney() >= WINNING_BALANCE) {
+            showWinScreen();
+        }
+    }
+
+    private void showWinScreen() {
+        JPanel winOverlay = new JPanel(new GridBagLayout()) {
+            @Override
+            protected void paintComponent(Graphics g) {
+                //darken the whole screen
+                g.setColor(new Color(0, 0, 0, 210));
+                g.fillRect(0, 0, getWidth(), getHeight());
+            }
+        };
+        winOverlay.setOpaque(false);
+        //stops clicks from reaching the game underneath
+        winOverlay.addMouseListener(new java.awt.event.MouseAdapter() {});
+
+        JLabel winLabel = new JLabel("Congratulations!", SwingConstants.CENTER);
+        winLabel.setFont(new Font("Serif", Font.BOLD, 60));
+        winLabel.setForeground(new Color(255, 215, 90));
+
+        JButton exitButton = new JButton("Exit");
+        Image buttonImage = new ImageIcon(getClass().getResource("/Other-PNG/button.png")).getImage();
+        exitButton.setIcon(new ImageIcon(buttonImage.getScaledInstance(140, 60, Image.SCALE_SMOOTH)));
+        exitButton.setPreferredSize(new Dimension(140, 85));
+        exitButton.setFont(new Font("Serif", Font.BOLD, 25));
+        exitButton.setForeground(new Color(255, 241, 208));
+        exitButton.setHorizontalTextPosition(SwingConstants.CENTER);
+        exitButton.setVerticalTextPosition(SwingConstants.CENTER);
+        exitButton.setFocusPainted(false);
+        exitButton.setBorderPainted(false);
+        exitButton.setContentAreaFilled(false);
+        exitButton.addActionListener(e -> System.exit(0));
+
+        //stack the message above the button
+        GridBagConstraints layout = new GridBagConstraints();
+        layout.gridx = 0;
+        layout.insets = new Insets(15, 0, 15, 0);
+        winOverlay.add(winLabel, layout);
+        winOverlay.add(exitButton, layout);
+
+        frame.setGlassPane(winOverlay);
+        winOverlay.setVisible(true);
     }
 
     private void showPlayingPhase() {
@@ -473,6 +598,68 @@ public class BlackJackGUI {
 
         hitButton.setVisible(true);
         standButton.setVisible(true);
+    }
+
+    private boolean canSplit() {
+        if (getActiveHand().size() != 2 || game.playerHands.size() >= 4) {
+            return false;
+        }
+
+        return getActiveHand().get(0).rank.equals(getActiveHand().get(1).rank)
+                && game.getPlayerMoney() >= game.getCurrentBet();
+    }
+
+    private void showSplitOption() {
+        backgroundPanel.setSplitHand(activeHandIndex);
+        bettingPanel.setSplitButtonPosition(
+                backgroundPanel.getSplitButtonX(activeHandIndex),
+                backgroundPanel.getPlayerY() + 30
+        );
+        bettingPanel.setSplitButtonVisible(true);
+    }
+
+    private void hideSplitOption() {
+        backgroundPanel.setSplitHand(-1);
+        bettingPanel.setSplitButtonVisible(false);
+    }
+
+    private void nextHand() {
+        if (activeHandIndex < game.playerHands.size() - 1) {
+            activeHandIndex++;
+
+            //nothing to decide on 21, so skip past this hand
+            if (game.playerSums.get(activeHandIndex) == 21) {
+                backgroundPanel.setVisiblePlayerCards(activeHandIndex, getActiveHand().size());
+                nextHand();
+                return;
+            }
+
+            hitButton.setEnabled(true);
+            standButton.setEnabled(true);
+
+            if (getActiveHand().size() == 2 && game.getPlayerMoney() >= game.getCurrentBet()) {
+                bettingPanel.setDoubleButtonVisible(true);
+            } else {
+                bettingPanel.setDoubleButtonVisible(false);
+            }
+
+            backgroundPanel.setVisiblePlayerCards(activeHandIndex, getActiveHand().size());
+            if (canSplit()) {
+                showSplitOption();
+            } else {
+                hideSplitOption();
+            }
+            backgroundPanel.repaint();
+        } else {
+            game.stand();
+            backgroundPanel.setHiddenCardVisible(true);
+            backgroundPanel.flipHiddenCard(() -> animateDealerCards(1));
+        }
+
+    }
+
+    private ArrayList<BlackJack.Card> getActiveHand() {
+        return game.playerHands.get(activeHandIndex);
     }
 
     public static void main(String[] args) {
