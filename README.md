@@ -1,30 +1,29 @@
 
-# Blackjack: $1K to $100K Challenge
+# Blackjack: $5K to $100K Challenge
 
-A Java Blackjack game where players start with $1,000 in chips and attempt to reach $100,000 using strategy, betting, and card counting.
+A Java Blackjack game where players start with $5,000 in chips and attempt to reach $100,000 using strategy, betting, and card counting.
 
 ## The Problem
 
-Blackjack combines luck, probability, and decision-making. I wanted to create a Blackjack game that goes beyond basic gameplay by introducing difficulty settings, card counting, and strategy recommendations. This project provides a challenge where players can test their Blackjack knowledge, manage their chips, and track their progress toward a $100,000 goal.
+Blackjack combines luck, probability, and decision-making. I wanted to create a Blackjack game that would help me practice card counting. This project provides a challenge where players can test their Blackjack knowledge, manage their chips, and progress toward a $100,000 goal.
 
 ## How It Works
 
-Players start with $1,000 in chips and attempt to reach $100,000 by playing Blackjack. Before each round, players place bets and then choose actions such as hitting or standing.
+Players start with $5,000 in chips and attempt to reach $100,000 by playing Blackjack. Before each round, there is a betting phase which includes setting bets by clicking on chips, click on the clear button if you set it to more than you want, then hit deal when you are good with that bet. This moves the player onto the playing phase players choose whether they want to hit, stand, double, or split. 
 
-The game will include three difficulty settings:
-
-- **Easy:** Unlimited strategy hints and card-count reveals
-- **Normal:** 10 strategy hints and 10 card-count reveals per run
-- **Hard:** No strategy hints or card-count reveals, with additional card-count audits
-
-Other planned features include:
-
+Other features include:
 - A six-deck card shoe with automatic reshuffling
 - A Hi-Lo card-counting system
-- A strategy hint system that recommends the best move
-- A betting and chip management system
-- An end-of-run statistics dashboard
-- A line graph showing chip balance changes throughout the game
+- A betting and chip management system: interactive chips to place bets and buttons for deal, an updating label for bet size, clear (reset bet), hit, stand, double, split
+- A win screen
+- GUI elements: all the buttons you can click for betting/chip system, a running count, a true count, background elements, cards, updating balance, popups for win/lose hand(s) 
+- Card and chip animations
+
+## Notes about Game
+### Double and Split Buttons
+Double will only appear if you have enough money, same goes for split. Another condition on split is that it will only appear when you have 2 of the same rank. (I know that some casinos make it, so you can split with 10s regardless of what the card actually is as long as the card's value equals 10. I did not implement that way on purpose.)
+### Deal Button
+You cannot start a hand of blackjack if you do not have a bet placed (appears as if the deal button won't work). This is an intended feature!!! I did not believe that this would be an issue because it is common sense, but when I let my friends playtest my game over half of them tried clicking the deal button without placing a bet. (Probably because they barely know how to play the game to start with ._.)
 
 ### System Diagram
 
@@ -41,54 +40,58 @@ Other planned features include:
 
 No external APIs or paid libraries are required.
 
-## Setup
-
 ### Requirements
 
 - Java Development Kit (JDK)
 - IntelliJ IDEA or another Java IDE
 - Git
 
-### Installation
+### Installation/Set Up
 
-Clone the repository:
+Run this in your Ubuntu terminal
 
 ```bash
-git clone https://github.com/DistinguishedToast/Blackjack.git
+git clone https://github.com/DistinguishedToast/BlackJack
 cd Blackjack
+cd src
+java main.java
 ```
 
-Open the project in IntelliJ IDEA.
-
-The project is currently in development, so the game may not be runnable yet.
 
 ## Usage
 
 Once implemented, the game will follow this general process:
 
 1. Launch the application
-2. Select a difficulty
-3. Start with $1,000 in chips
-4. Place a bet
-5. Play Blackjack by hitting or standing
-6. Use strategy hints and card-count reveals if allowed by the selected difficulty
-7. Continue playing until reaching $100,000 or losing all chips
-8. View the final statistics and balance history
+3. You are in the betting phase now and you start with $5,000 in chips
+4. Place a bet by clicking on the chips
+5. When ready to start playing phase click deal button
+6. Play Blackjack (hit, stand, split, double) (Use card-count reveals if you want)
+8. Continue playing until reaching $100,000 or losing all chips
 
 ## Roadmap
 
-- [ ] Create the card and deck classes
-- [ ] Implement core Blackjack gameplay
-- [ ] Add player and dealer actions
-- [ ] Implement betting and chip management
+- [x] Create the card and deck classes
+- [x] Implement core Blackjack gameplay
+- [x] Add player and dealer actions
+- [x] Implement betting and chip management
 - [ ] Add difficulty settings
-- [ ] Implement the Hi-Lo card-counting system
+- [x] Implement the Hi-Lo card-counting system
 - [ ] Implement strategy recommendations
-- [ ] Create the Java Swing graphical interface
+- [x] Create the Java Swing graphical interface
 - [ ] Add card-count audits
-- [ ] Create the end-of-run statistics dashboard
+- [x] Create the end-of-run popup
 - [ ] Add a line graph for chip balance history
-- [ ] Test and polish the complete game
+- [x] Test and polish the complete game
+
+## Future Feature
+- a start screen w/ a button for rules
+- a difficulty selecion
+- a player hint button that also explains why this is the statistically best move you can make 
+- game sounds
+- a statistic screen with a graph that tracks your bets
+- an updated win/lose/push popup for hands
+- updated true count and running count buttons 
 
 ## Author
 
